@@ -1,0 +1,544 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Clinical Tools Pro</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* CSS FIX: Use 100dvh to fix Android Address Bar cutoff */
+        body { background-color: #f3f4f6; overflow: hidden; height: 100dvh; }
+        .wrapper { display: flex; height: 100dvh; }
+        
+        .sidebar {
+            width: 80px;
+            background-color: #1e293b;
+            color: white;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding-top: 20px;
+            flex-shrink: 0;
+            overflow-y: auto; /* Allow sidebar scroll on small screens */
+        }
+
+        @media (min-width: 768px) {
+            .sidebar { width: 220px; align-items: flex-start; padding-left: 0; }
+        }
+
+        .brand {
+            font-weight: bold; font-size: 1.2rem; margin-bottom: 20px; color: #4ade80;
+            display: none;
+        }
+        @media (min-width: 768px) { .brand { display: block; padding-left: 20px;} }
+
+        .nav-btn {
+            width: 100%;
+            padding: 15px;
+            text-align: center;
+            cursor: pointer;
+            transition: 0.2s;
+            border-left: 4px solid transparent;
+            color: #94a3b8;
+        }
+        @media (min-width: 768px) { .nav-btn { text-align: left; padding-left: 20px; } }
+
+        .nav-btn:hover { background-color: #334155; color: white; }
+        .nav-btn.active { background-color: #334155; color: white; border-left-color: #4ade80; }
+
+        .main-content {
+            flex-grow: 1;
+            overflow-y: auto;
+            padding: 20px;
+            /* CSS FIX: Extra padding at bottom so button isn't cut off */
+            padding-bottom: 150px; 
+            position: relative;
+        }
+
+        .tool-view { display: none; max-width: 900px; margin: 0 auto; }
+        .tool-view.active { display: block; }
+        .fade-in { animation: fadeIn 0.3s ease-in; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+        /* Chart Styles */
+        .chart-bar-bg { height: 8px; background: #e2e8f0; border-radius: 99px; position: relative; overflow: hidden; margin-top: 8px; }
+        .chart-bar-fill { height: 100%; position: absolute; border-radius: 99px; transition: width 0.5s ease; }
+        .chart-mid-line { position: absolute; left: 50%; top: 0; bottom: 0; width: 2px; background: #94a3b8; transform: translateX(-50%); z-index: 10; opacity: 0.5; }
+    </style>
+</head>
+<body>
+
+<div class="wrapper">
+    <div class="sidebar">
+        <div class="brand">MedTools Pro</div>
+        
+        <button class="nav-btn active" onclick="switchTab('nutrimetric', this)">
+            <span class="text-2xl">🥗</span>
+            <span class="hidden md:inline ml-2 text-sm font-medium">NutriMetric</span>
+        </button>
+        
+        <button class="nav-btn" onclick="switchTab('paedscalc', this)">
+            <span class="text-2xl">👶</span>
+            <span class="hidden md:inline ml-2 text-sm font-medium">PaedsCalc</span>
+        </button>
+    </div>
+
+    <div class="main-content">
+
+        <div id="nutrimetric" class="tool-view active fade-in">
+            <div class="bg-white rounded-xl shadow-lg p-6 mb-10">
+                <h2 class="text-2xl font-bold text-gray-800 mb-4 border-b pb-2">🥗 NutriMetric Calculator</h2>
+                
+                <div class="flex rounded-md bg-gray-100 p-1 mb-6">
+                    <button onclick="nmSwitchSubTab('nm-est')" id="tab-nm-est" class="flex-1 py-2 text-sm font-medium rounded shadow bg-white text-blue-600">Estimate</button>
+                    <button onclick="nmSwitchSubTab('nm-pref')" id="tab-nm-pref" class="flex-1 py-2 text-sm font-medium rounded text-gray-500">Preferred Wt</button>
+                    <button onclick="nmSwitchSubTab('nm-cal')" id="tab-nm-cal" class="flex-1 py-2 text-sm font-medium rounded text-gray-500">Nutrients</button>
+                </div>
+
+                <div class="space-y-4">
+                    <div class="flex gap-4 mb-4">
+                        <label class="flex items-center gap-2 cursor-pointer">
+                            <input type="radio" name="nm-gender" value="men" checked onchange="nmRecalc()" class="w-4 h-4 text-blue-600">
+                            <span class="text-sm font-medium">Men</span>
+                        </label>
+                        <label class="flex items-center gap-2 cursor-pointer">
+                            <input type="radio" name="nm-gender" value="women" onchange="nmRecalc()" class="w-4 h-4 text-pink-500">
+                            <span class="text-sm font-medium">Women</span>
+                        </label>
+                    </div>
+
+                    <div id="nm-est-content" class="space-y-3">
+                        <div><label class="text-xs font-bold text-gray-500 uppercase">Knee Height (cm)</label><input type="number" id="nm-kh" class="w-full p-2 border rounded outline-none focus:ring-2 focus:ring-blue-500" placeholder="e.g. 52"></div>
+                        <div><label class="text-xs font-bold text-gray-500 uppercase">MUAC (cm)</label><input type="number" id="nm-muac" class="w-full p-2 border rounded outline-none focus:ring-2 focus:ring-blue-500" placeholder="e.g. 29.5"></div>
+                    </div>
+
+                    <div id="nm-pref-content" class="hidden space-y-3">
+                        <div><label class="text-xs font-bold text-gray-500 uppercase">Target BMI</label><input type="number" id="nm-target-bmi" class="w-full p-2 border rounded outline-none focus:ring-2 focus:ring-green-500" placeholder="e.g. 22.5"></div>
+                        <p class="text-xs text-gray-400">Requires Knee Height from Tab 1</p>
+                    </div>
+
+                    <div id="nm-cal-content" class="hidden space-y-3">
+                        <div><label class="text-xs font-bold text-gray-500 uppercase">Kcal per Kg</label><input type="number" id="nm-kcal" class="w-full p-2 border rounded outline-none focus:ring-2 focus:ring-purple-500" value="30"></div>
+                        <div><label class="text-xs font-bold text-gray-500 uppercase">Protein per Kg (g)</label><input type="number" id="nm-prot" class="w-full p-2 border rounded outline-none focus:ring-2 focus:ring-purple-500" value="1.2"></div>
+                    </div>
+
+                    <button onclick="nmCalculate()" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 rounded-lg shadow mt-4 transition">CALCULATE</button>
+                </div>
+
+                <div id="nm-results" class="hidden mt-6 bg-slate-50 border border-slate-200 rounded-lg p-4"></div>
+            </div>
+        </div>
+
+        <div id="paedscalc" class="tool-view fade-in">
+            <div class="bg-white rounded-xl shadow-lg p-6 mb-20"> <div class="flex justify-between items-center mb-4 border-b pb-2">
+                    <h2 class="text-2xl font-bold text-gray-800">👶 PaedsCalc</h2>
+                    <button onclick="pcAutoEst()" class="text-xs bg-teal-100 text-teal-700 px-2 py-1 rounded font-bold">Auto-Fill</button>
+                </div>
+
+                <div class="grid md:grid-cols-2 gap-6">
+                    <div class="space-y-4">
+                        
+                        <div class="bg-slate-50 p-3 rounded-lg border border-slate-200">
+                            <label class="block text-xs font-bold text-slate-500 mb-1">AGE & GENDER</label>
+                            <div class="flex gap-2 mb-2">
+                                <div class="flex-1"><input type="number" id="pc-age-y" class="w-full p-2 border rounded text-center font-bold" value="6"><span class="text-[10px] text-center block text-slate-400">Years</span></div>
+                                <div class="flex-1"><input type="number" id="pc-age-m" class="w-full p-2 border rounded text-center font-bold" value="0"><span class="text-[10px] text-center block text-slate-400">Months</span></div>
+                            </div>
+                            <div class="flex bg-white rounded border overflow-hidden">
+                                <button onclick="pcSetGender('male')" id="pc-btn-male" class="flex-1 py-1 text-sm bg-blue-100 text-blue-700 font-bold">Boy</button>
+                                <button onclick="pcSetGender('female')" id="pc-btn-female" class="flex-1 py-1 text-sm text-slate-500">Girl</button>
+                            </div>
+                        </div>
+
+                         <div class="bg-indigo-50 p-3 rounded-lg border border-indigo-200">
+                            <label class="block text-xs font-bold text-indigo-800 mb-2">GROWTH STANDARDS</label>
+                            <div class="flex gap-1 mb-2">
+                                <button onclick="pcSetRef('who')" id="pc-ref-who" class="flex-1 py-1 text-xs bg-indigo-600 text-white rounded shadow">WHO</button>
+                                <button onclick="pcSetRef('cp')" id="pc-ref-cp" class="flex-1 py-1 text-xs bg-white text-indigo-600 rounded">CP</button>
+                                <button onclick="pcSetRef('ds')" id="pc-ref-ds" class="flex-1 py-1 text-xs bg-white text-indigo-600 rounded">Downs</button>
+                            </div>
+                            
+                            <div id="pc-gmfcs-container" class="hidden animate-in fade-in">
+                                <label class="block text-[10px] font-bold text-indigo-600 mb-1">GMFCS LEVEL</label>
+                                <div class="flex gap-1">
+                                    <button onclick="pcSetGmfcs(1)" id="pc-gmfcs-1" class="flex-1 py-1 text-[10px] bg-indigo-600 text-white rounded border border-indigo-600">I</button>
+                                    <button onclick="pcSetGmfcs(2)" id="pc-gmfcs-2" class="flex-1 py-1 text-[10px] bg-white text-indigo-600 rounded border border-indigo-200">II</button>
+                                    <button onclick="pcSetGmfcs(3)" id="pc-gmfcs-3" class="flex-1 py-1 text-[10px] bg-white text-indigo-600 rounded border border-indigo-200">III</button>
+                                    <button onclick="pcSetGmfcs(4)" id="pc-gmfcs-4" class="flex-1 py-1 text-[10px] bg-white text-indigo-600 rounded border border-indigo-200">IV</button>
+                                    <button onclick="pcSetGmfcs(5)" id="pc-gmfcs-5" class="flex-1 py-1 text-[10px] bg-white text-indigo-600 rounded border border-indigo-200">V</button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="bg-slate-50 p-3 rounded-lg border border-slate-200">
+                             <label class="block text-xs font-bold text-slate-500 mb-1">CALCULATION METHOD</label>
+                             <div class="mb-2">
+                                 <span class="text-[10px] text-teal-600 font-bold">WEIGHT METHOD</span>
+                                 <select id="pc-weight-method" onchange="pcUpdateVisibility()" class="w-full p-2 text-sm border rounded bg-white">
+                                     <option value="mercy">Mercy Method (HL + MUAC)</option>
+                                     <option value="manual">Manual Entry</option>
+                                 </select>
+                             </div>
+                             <div>
+                                 <span class="text-[10px] text-blue-600 font-bold">HEIGHT METHOD</span>
+                                 <select id="pc-height-method" onchange="pcUpdateVisibility()" class="w-full p-2 text-sm border rounded bg-white">
+                                     <optgroup label="Humeral Length">
+                                         <option value="humeral_stevenson">Stevenson (2-12y)</option>
+                                     </optgroup>
+                                     <optgroup label="Arm Span">
+                                         <option value="armspan_wsdh">WSDH (1:1 Ratio)</option>
+                                         <option value="armspan_suzana">Suzana & Ng (>18y)</option>
+                                     </optgroup>
+                                     <optgroup label="Demi/Semi Span">
+                                         <option value="demispan_child">Suzana & Ng (>6y)</option>
+                                         <option value="semi_suzana">Suzana & Ng (>18y Semi)</option>
+                                     </optgroup>
+                                     <optgroup label="Knee Height">
+                                         <option value="knee_stevenson">Stevenson (2-12y)</option>
+                                         <option value="knee_chumlea">Chumlea (13-18y)</option>
+                                         <option value="knee_suzana">Suzana & Ng (>18y)</option>
+                                     </optgroup>
+                                     <optgroup label="Ulna Length">
+                                         <option value="ulna_gauld">Gauld et al (5-19y)</option>
+                                     </optgroup>
+                                     <optgroup label="Tibia Length">
+                                         <option value="tibia_mokhy">Mokhy (2-18y)</option>
+                                         <option value="tibia_kihara">Kihara (2-18y)</option>
+                                         <option value="tibia_stevenson">Stevenson (2-18y)</option>
+                                     </optgroup>
+                                 </select>
+                             </div>
+                        </div>
+
+                        <div class="bg-slate-50 p-3 rounded-lg border border-slate-200 space-y-2">
+                            <label class="block text-xs font-bold text-slate-500">REQUIRED MEASUREMENTS (cm)</label>
+                            <div class="grid grid-cols-2 gap-2">
+                                <div id="group-humeral"><span class="text-[10px] uppercase text-slate-400 font-bold">Humeral L.</span><input type="number" id="pc-humeral" class="w-full p-1 border rounded" value="25"></div>
+                                <div id="group-muac"><span class="text-[10px] uppercase text-slate-400 font-bold">MUAC</span><input type="number" id="pc-muac" class="w-full p-1 border rounded" value="20"></div>
+                                <div id="group-armspan"><span class="text-[10px] uppercase text-slate-400 font-bold">Arm Span</span><input type="number" id="pc-armspan" class="w-full p-1 border rounded" value="115"></div>
+                                <div id="group-demispan"><span class="text-[10px] uppercase text-slate-400 font-bold">Demi-Span</span><input type="number" id="pc-demispan" class="w-full p-1 border rounded" value="57"></div>
+                                <div id="group-knee"><span class="text-[10px] uppercase text-slate-400 font-bold">Knee Ht</span><input type="number" id="pc-knee" class="w-full p-1 border rounded" value="35"></div>
+                                <div id="group-ulna"><span class="text-[10px] uppercase text-slate-400 font-bold">Ulna</span><input type="number" id="pc-ulna" class="w-full p-1 border rounded" value="18"></div>
+                                <div id="group-tibia"><span class="text-[10px] uppercase text-slate-400 font-bold">Tibia</span><input type="number" id="pc-tibia" class="w-full p-1 border rounded" value="24"></div>
+                            </div>
+                        </div>
+                        
+                        <div class="pt-4 pb-10">
+                            <button onclick="pcCalculate()" class="w-full bg-green-600 hover:bg-green-700 text-white font-bold py-4 text-lg rounded-xl shadow-lg border-b-4 border-green-800 active:border-b-0 active:translate-y-1 transition-all">
+                                📊 CALCULATE & CHART
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="space-y-4">
+                         <div class="bg-white border-2 border-teal-100 rounded-xl p-4 shadow-sm">
+                             <div class="text-center">
+                                 <div class="text-xs font-bold text-teal-600 uppercase mb-1">Estimated Weight</div>
+                                 <div class="text-3xl font-bold text-slate-800"><span id="pc-res-wt">--</span> <span class="text-sm text-slate-400">kg</span></div>
+                                 <div id="pc-res-wt-det" class="text-[10px] text-slate-400 mt-1">--</div>
+                             </div>
+                             <div id="chart-wt-container" class="mt-3 pt-2 border-t border-slate-100 hidden">
+                                 <div class="flex justify-between text-[10px] font-bold text-slate-400">
+                                     <span id="chart-wt-label">Ref</span>
+                                     <span id="chart-wt-z">-- SD</span>
+                                 </div>
+                                 <div class="chart-bar-bg">
+                                     <div class="chart-mid-line"></div>
+                                     <div id="chart-wt-bar" class="chart-bar-fill bg-teal-500" style="width: 50%; left: 0;"></div>
+                                 </div>
+                             </div>
+                         </div>
+
+                         <div class="bg-white border-2 border-blue-100 rounded-xl p-4 shadow-sm">
+                             <div class="text-center">
+                                 <div class="text-xs font-bold text-blue-600 uppercase mb-1">Estimated Height</div>
+                                 <div class="text-3xl font-bold text-slate-800"><span id="pc-res-ht">--</span> <span class="text-sm text-slate-400">cm</span></div>
+                                 <div id="pc-res-ht-det" class="text-[10px] text-slate-400 mt-1">--</div>
+                             </div>
+                             <div id="chart-ht-container" class="mt-3 pt-2 border-t border-slate-100 hidden">
+                                 <div class="flex justify-between text-[10px] font-bold text-slate-400">
+                                     <span id="chart-ht-label">Ref</span>
+                                     <span id="chart-ht-z">-- SD</span>
+                                 </div>
+                                 <div class="chart-bar-bg">
+                                     <div class="chart-mid-line"></div>
+                                     <div id="chart-ht-bar" class="chart-bar-fill bg-blue-500" style="width: 50%; left: 0;"></div>
+                                 </div>
+                             </div>
+                         </div>
+
+                         <div class="bg-white border-2 border-rose-100 rounded-xl p-4 shadow-sm">
+                             <div class="text-center">
+                                 <div class="text-xs font-bold text-rose-600 uppercase mb-1">BMI</div>
+                                 <div class="text-3xl font-bold text-slate-800"><span id="pc-res-bmi">--</span></div>
+                                 <div class="text-[10px] text-slate-400 mt-1">kg/m²</div>
+                             </div>
+                             <div id="chart-bmi-container" class="mt-3 pt-2 border-t border-slate-100 hidden">
+                                 <div class="flex justify-between text-[10px] font-bold text-slate-400">
+                                     <span id="chart-bmi-label">Ref</span>
+                                     <span id="chart-bmi-z">-- SD</span>
+                                 </div>
+                                 <div class="chart-bar-bg">
+                                     <div class="chart-mid-line"></div>
+                                     <div id="chart-bmi-bar" class="chart-bar-fill bg-rose-500" style="width: 50%; left: 0;"></div>
+                                 </div>
+                             </div>
+                         </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // ================= GLOBAL =================
+    function switchTab(tabId, btn) {
+        document.getElementById('nutrimetric').classList.remove('active');
+        document.getElementById('paedscalc').classList.remove('active');
+        document.getElementById(tabId).classList.add('active');
+        document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        if(tabId === 'paedscalc') pcUpdateVisibility();
+    }
+
+    // ================= NUTRIMETRIC =================
+    let nmGender = 'men';
+    function nmSwitchSubTab(subTabId) {
+        document.getElementById('nm-est-content').classList.add('hidden');
+        document.getElementById('nm-pref-content').classList.add('hidden');
+        document.getElementById('nm-cal-content').classList.add('hidden');
+        document.getElementById(subTabId + '-content').classList.remove('hidden');
+        ['nm-est', 'nm-pref', 'nm-cal'].forEach(id => {
+            let btn = document.getElementById('tab-' + id);
+            btn.classList.remove('bg-white', 'text-blue-600', 'shadow');
+            btn.classList.add('text-gray-500');
+        });
+        let activeBtn = document.getElementById('tab-' + subTabId);
+        activeBtn.classList.remove('text-gray-500');
+        activeBtn.classList.add('bg-white', 'text-blue-600', 'shadow');
+    }
+    function nmRecalc() {
+        let radios = document.getElementsByName('nm-gender');
+        for (let r of radios) { if (r.checked) nmGender = r.value; }
+    }
+    function nmCalculate() {
+        nmRecalc();
+        let kh = parseFloat(document.getElementById('nm-kh').value);
+        let muac = parseFloat(document.getElementById('nm-muac').value);
+        if (!kh || !muac) { alert("Please enter Knee Height and MUAC in the Estimate tab."); return; }
+        let estHt, estWt;
+        if (nmGender === 'men') {
+            estHt = 69.38 + (1.924 * kh);
+            estWt = (1.1 * kh) + (3.07 * muac) - 75.81;
+        } else {
+            estHt = 50.25 + (2.225 * kh);
+            estWt = (1.01 * kh) + (2.81 * muac) - 66.04;
+        }
+        let estBMI = estWt / ((estHt/100) * (estHt/100));
+        let prefWt = 0;
+        let targetBMI = parseFloat(document.getElementById('nm-target-bmi').value);
+        if (targetBMI) prefWt = targetBMI * ((estHt/100) * (estHt/100));
+        let kcalReq = parseFloat(document.getElementById('nm-kcal').value) * estWt;
+        let protReq = parseFloat(document.getElementById('nm-prot').value) * estWt;
+        let resDiv = document.getElementById('nm-results');
+        resDiv.classList.remove('hidden');
+        resDiv.innerHTML = `
+            <div class="grid grid-cols-2 gap-4 text-sm">
+                <div class="text-gray-500">Est. Weight:</div><div class="font-bold text-right">${estWt.toFixed(2)} kg</div>
+                <div class="text-gray-500">Est. Height:</div><div class="font-bold text-right">${estHt.toFixed(2)} cm</div>
+                <div class="text-gray-500">BMI:</div><div class="font-bold text-right">${estBMI.toFixed(1)}</div>
+                ${prefWt ? `<div class="col-span-2 border-t my-1"></div><div class="text-green-600 font-bold">Pref. Weight:</div><div class="font-bold text-right text-green-600">${prefWt.toFixed(2)} kg</div>` : ''}
+                <div class="col-span-2 border-t my-1"></div>
+                <div class="text-purple-600 font-bold">Calories:</div><div class="font-bold text-right text-purple-600">${kcalReq.toFixed(0)} kcal</div>
+                <div class="text-purple-600 font-bold">Protein:</div><div class="font-bold text-right text-purple-600">${protReq.toFixed(1)} g</div>
+            </div>
+        `;
+    }
+
+    // ================= PAEDSCALC =================
+    let pcGender = 'male';
+    let pcRefMode = 'who';
+    let pcGmfcs = 1;
+
+    function pcSetGender(g) {
+        pcGender = g;
+        if(g==='male'){
+            document.getElementById('pc-btn-male').className = "flex-1 py-1 text-sm bg-blue-100 text-blue-700 font-bold";
+            document.getElementById('pc-btn-female').className = "flex-1 py-1 text-sm text-slate-500";
+        } else {
+            document.getElementById('pc-btn-female').className = "flex-1 py-1 text-sm bg-pink-100 text-pink-700 font-bold";
+            document.getElementById('pc-btn-male').className = "flex-1 py-1 text-sm text-slate-500";
+        }
+    }
+
+    function pcSetRef(mode) {
+        pcRefMode = mode;
+        ['who', 'cp', 'ds'].forEach(m => {
+             let btn = document.getElementById('pc-ref-'+m);
+             if(m === mode) btn.className = "flex-1 py-1 text-xs bg-indigo-600 text-white rounded shadow";
+             else btn.className = "flex-1 py-1 text-xs bg-white text-indigo-600 rounded";
+        });
+        document.getElementById('pc-gmfcs-container').className = (mode === 'cp') ? "hidden animate-in fade-in block mt-2" : "hidden";
+    }
+
+    function pcSetGmfcs(lvl) {
+        pcGmfcs = lvl;
+        for(let i=1; i<=5; i++) {
+            let btn = document.getElementById('pc-gmfcs-'+i);
+            if(i === lvl) btn.className = "flex-1 py-1 text-[10px] bg-indigo-600 text-white rounded border border-indigo-600";
+            else btn.className = "flex-1 py-1 text-[10px] bg-white text-indigo-600 rounded border border-indigo-200";
+        }
+    }
+
+    function pcAutoEst() {
+        let y = parseFloat(document.getElementById('pc-age-y').value);
+        if(!y) y=6;
+        document.getElementById('pc-humeral').value = (15 + (y*1.4)).toFixed(1);
+        document.getElementById('pc-muac').value = (14 + (y*0.7)).toFixed(1);
+        let avgH = (y*6) + 77;
+        document.getElementById('pc-armspan').value = avgH.toFixed(1);
+        document.getElementById('pc-demispan').value = (avgH/2).toFixed(1);
+        document.getElementById('pc-ulna').value = (avgH * 0.15).toFixed(1);
+        document.getElementById('pc-knee').value = (avgH * 0.28).toFixed(1);
+        document.getElementById('pc-tibia').value = (avgH * 0.22).toFixed(1);
+    }
+
+    function pcUpdateVisibility() {
+        const wMethod = document.getElementById('pc-weight-method').value;
+        const hMethod = document.getElementById('pc-height-method').value;
+        const groups = ['humeral', 'muac', 'armspan', 'demispan', 'knee', 'ulna', 'tibia'];
+        let show = {}; 
+        groups.forEach(g => show[g] = false);
+
+        if (wMethod === 'mercy') { show.humeral = true; show.muac = true; }
+        if (hMethod.includes('humeral')) show.humeral = true;
+        if (hMethod.includes('armspan')) show.armspan = true;
+        if (hMethod.includes('demispan') || hMethod.includes('semi')) show.demispan = true;
+        if (hMethod.includes('knee')) show.knee = true;
+        if (hMethod.includes('ulna')) show.ulna = true;
+        if (hMethod.includes('tibia')) show.tibia = true;
+
+        groups.forEach(g => {
+            const el = document.getElementById('group-' + g);
+            if(show[g]) el.classList.remove('hidden'); else el.classList.add('hidden');
+        });
+    }
+
+    // --- DATA ---
+    const MERCY_HL = {9:0.5, 10:0.7, 11:0.9, 12:1.5, 13:2.0, 14:2.8, 15:3.4, 16:4.2, 17:5.0, 18:6.1, 19:7.2, 20:8.1, 21:9.1, 22:10.4, 23:11.4, 24:12.6, 25:13.7, 26:14.7, 27:16.6, 28:18.3, 29:19.6, 30:21.4, 31:23.7, 32:25.5, 33:27.3, 34:29.2, 35:31.0, 36:33.5, 37:34.5, 38:36.5, 39:38.2};
+    const MERCY_MUAC = {10:2.8, 11:3.8, 12:4.6, 13:4.9, 14:5.3, 15:5.9, 16:6.5, 17:7.4, 18:8.0, 19:9.4, 20:10.9, 21:12.4, 22:14.3, 23:16.5, 24:18.0, 25:20.5, 26:23.4, 27:25.5, 28:27.8, 29:30.5, 30:33.3, 31:36.3, 32:39.6, 33:44.8, 34:46.5, 35:50.2, 36:53.2, 37:55.7, 38:60.3, 39:61.1, 40:67.0};
+    
+    function getRefP50(type, age, gender, mode) {
+        let val = 0;
+        if (type === 'wt') val = 10 + (age * 3); 
+        else if (type === 'ht') val = 80 + (age * 6);
+        else if (type === 'bmi') val = 16 + (age * 0.1);
+
+        if (mode === 'ds') {
+            if (type === 'wt') val *= 0.95; 
+            if (type === 'ht') val *= 0.85; 
+        }
+        return val;
+    }
+
+    function pcCalculate() {
+        let ageY = parseFloat(document.getElementById('pc-age-y').value) || 0;
+        let ageM = parseFloat(document.getElementById('pc-age-m').value) || 0;
+        let totalAge = ageY + (ageM/12);
+        
+        let hl = parseFloat(document.getElementById('pc-humeral').value);
+        let muac = parseFloat(document.getElementById('pc-muac').value);
+        let arm = parseFloat(document.getElementById('pc-armspan').value);
+        let demi = parseFloat(document.getElementById('pc-demispan').value);
+        let knee = parseFloat(document.getElementById('pc-knee').value);
+        let ulna = parseFloat(document.getElementById('pc-ulna').value);
+        let tibia = parseFloat(document.getElementById('pc-tibia').value);
+        let wMethod = document.getElementById('pc-weight-method').value;
+        let hMethod = document.getElementById('pc-height-method').value;
+
+        // 1. Weight
+        let finalWt = 0; let wtDet = "";
+        if (wMethod === 'mercy') {
+            let p1 = MERCY_HL[Math.round(hl)]; let p2 = MERCY_MUAC[Math.round(muac)];
+            if(p1 && p2) { finalWt = p1 + p2; wtDet = `HL(${p1}) + MUAC(${p2})`; } 
+            else { wtDet = "Range Error"; }
+        } else { wtDet = "Manual"; }
+
+        // 2. Height
+        let finalHt = 0; let htDet = "";
+        if (hMethod === 'humeral_stevenson') { finalHt = (4.35 * hl) + 21.8; htDet = "Stevenson"; } 
+        else if (hMethod === 'armspan_wsdh') { finalHt = arm; htDet = "WSDH"; }
+        else if (hMethod === 'armspan_suzana') { finalHt = pcGender==='male'?(0.681*arm)+47.56:(0.851*arm)+18.78; htDet = "Suzana"; }
+        else if (hMethod === 'semi_suzana') { finalHt = pcGender==='male'?(0.681*(demi*2))+47.56:(0.851*(demi*2))+18.78; htDet = "Semi-Span"; }
+        else if (hMethod === 'demispan_child') { finalHt = pcGender==='male'?(1.438*demi)+51.28:(1.549*demi)+41.35; htDet = "Suzana >6y"; }
+        else if (hMethod === 'knee_stevenson') { finalHt = (2.69*knee)+24.2; htDet = "Stevenson"; }
+        else if (hMethod === 'knee_chumlea') { finalHt = pcGender==='male'?(2.18*knee)+39.6:(2.02*knee)+46.59; htDet = "Chumlea"; }
+        else if (hMethod === 'knee_suzana') { finalHt = pcGender==='male'?(1.924*knee)+69.38:(2.225*knee)+50.25; htDet = "Suzana"; }
+        else if (hMethod === 'ulna_gauld') { finalHt = pcGender==='male'?(4.171*ulna)+(1.594*totalAge)+33.650:(4.665*ulna)+(1.079*totalAge)+29.115; htDet = "Gauld"; }
+        else if (hMethod === 'tibia_mokhy') { finalHt = 32.20+(3.14*tibia); htDet = "Mokhy"; }
+        else if (hMethod === 'tibia_kihara') { finalHt = 31.82+(3.24*tibia); htDet = "Kihara"; }
+        else if (hMethod === 'tibia_stevenson') { finalHt = 30.80+(3.26*tibia); htDet = "Stevenson"; }
+
+        // 3. BMI
+        let bmi = 0;
+        if(finalHt > 0 && finalWt > 0) bmi = finalWt / ((finalHt/100) * (finalHt/100));
+
+        // 4. Update Texts
+        document.getElementById('pc-res-wt').innerText = finalWt > 0 ? finalWt.toFixed(2) : "--";
+        document.getElementById('pc-res-wt-det').innerText = wtDet;
+        document.getElementById('pc-res-ht').innerText = finalHt > 0 ? finalHt.toFixed(1) : "--";
+        document.getElementById('pc-res-ht-det').innerText = htDet;
+        document.getElementById('pc-res-bmi').innerText = bmi > 0 ? bmi.toFixed(1) : "--";
+
+        // 5. RENDER CHARTS
+        if(finalWt > 0) renderChart('wt', finalWt, totalAge, pcRefMode);
+        if(finalHt > 0) renderChart('ht', finalHt, totalAge, pcRefMode);
+        if(bmi > 0) renderChart('bmi', bmi, totalAge, pcRefMode);
+    }
+
+    function renderChart(type, val, age, mode) {
+        document.getElementById(`chart-${type}-container`).classList.remove('hidden');
+        let mean = getRefP50(type, age, pcGender, mode);
+        
+        if (mode === 'cp') {
+            const mod = [1.0, 0.98, 0.90, 0.80, 0.65, 0.50];
+            mean = mean * mod[pcGmfcs]; 
+        }
+
+        let cv = 0.15;
+        if(type === 'ht') cv = 0.05;
+        if(type === 'bmi') cv = 0.10;
+        
+        let sdValue = mean * cv; 
+        let z = (val - mean) / sdValue;
+
+        let label = mode.toUpperCase();
+        if(mode === 'cp') label += ` L${pcGmfcs}`;
+        document.getElementById(`chart-${type}-label`).innerText = label;
+        
+        let zText = (z > 0 ? "+" : "") + z.toFixed(1) + " SD";
+        document.getElementById(`chart-${type}-z`).innerText = zText;
+
+        let pct = (1 / (1 + Math.exp(-1 * z))) * 100;
+        if(pct < 5) pct = 5; if(pct > 95) pct = 95;
+
+        let bar = document.getElementById(`chart-${type}-bar`);
+        bar.style.width = Math.abs(pct - 50) + "%"; 
+        
+        if (z < 0) {
+            bar.style.left = pct + "%";
+            bar.classList.remove('bg-teal-500', 'bg-blue-500', 'bg-rose-500', 'bg-amber-500', 'bg-red-500');
+            if(z < -2) bar.classList.add('bg-amber-500'); else bar.classList.add('bg-teal-500'); 
+        } else {
+            bar.style.left = "50%";
+             bar.classList.remove('bg-teal-500', 'bg-blue-500', 'bg-rose-500', 'bg-amber-500', 'bg-red-500');
+             if(z > 2) bar.classList.add('bg-amber-500'); else bar.classList.add('bg-teal-500');
+        }
+    }
+
+    window.onload = function() { pcUpdateVisibility(); };
+
+</script>
+</body>
+</html>
